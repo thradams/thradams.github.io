@@ -356,72 +356,75 @@
 <li>
 <a href="#toc_44">6.5 Arrays Whose Size Is Not Known</a>
 </li>
-</ul>
-</li>
 <li>
-<a href="#toc_45">Appendix A - Rules</a>
-<ul>
-<li>
-<a href="#toc_46">A1. Definitions</a>
-</li>
-<li>
-<a href="#toc_47">A2. Plain parameters: <code>struct X* p</code></a>
-</li>
-<li>
-<a href="#toc_48">A3. Results: <code>struct X* F(void)</code></a>
-</li>
-<li>
-<a href="#toc_49">A4. <code>_Opt</code> and <code>_Nonnull</code></a>
-</li>
-<li>
-<a href="#toc_50">A5. Assignment <code>a = b</code></a>
-</li>
-<li>
-<a href="#toc_51">A6. <code>_Out</code></a>
-</li>
-<li>
-<a href="#toc_52">A7. <code>_Dtor</code></a>
-</li>
-<li>
-<a href="#toc_53">A8. <code>_Clear</code></a>
-</li>
-<li>
-<a href="#toc_54">A9. <code>_Uninitialized</code></a>
-</li>
-<li>
-<a href="#toc_55">A10. <code>_View</code></a>
-</li>
-<li>
-<a href="#toc_56">A11. <code>_Owner</code></a>
-</li>
-<li>
-<a href="#toc_57">A12. Combination</a>
-</li>
-<li>
-<a href="#toc_58">A13. Casts</a>
-</li>
-<li>
-<a href="#toc_59">A14. Flow analysis</a>
-</li>
-<li>
-<a href="#toc_60">A15. Compatibility of annotated types</a>
-</li>
-<li>
-<a href="#toc_61">A16. <code>restrict</code> and parameters that may alias</a>
+<a href="#toc_45">6.6 Shared Ownership</a>
 </li>
 </ul>
 </li>
 <li>
-<a href="#toc_62">Appendix B - Hypotheses</a>
+<a href="#toc_46">Appendix A - Rules</a>
 <ul>
 <li>
-<a href="#toc_63">B.1 The Result of a Call</a>
+<a href="#toc_47">A1. Definitions</a>
 </li>
 <li>
-<a href="#toc_64">B.2 Parameters That May Be the Same Object</a>
+<a href="#toc_48">A2. Plain parameters: <code>struct X* p</code></a>
 </li>
 <li>
-<a href="#toc_65">B.3 <code>restrict</code></a>
+<a href="#toc_49">A3. Results: <code>struct X* F(void)</code></a>
+</li>
+<li>
+<a href="#toc_50">A4. <code>_Opt</code> and <code>_Nonnull</code></a>
+</li>
+<li>
+<a href="#toc_51">A5. Assignment <code>a = b</code></a>
+</li>
+<li>
+<a href="#toc_52">A6. <code>_Out</code></a>
+</li>
+<li>
+<a href="#toc_53">A7. <code>_Dtor</code></a>
+</li>
+<li>
+<a href="#toc_54">A8. <code>_Clear</code></a>
+</li>
+<li>
+<a href="#toc_55">A9. <code>_Uninitialized</code></a>
+</li>
+<li>
+<a href="#toc_56">A10. <code>_View</code></a>
+</li>
+<li>
+<a href="#toc_57">A11. <code>_Owner</code></a>
+</li>
+<li>
+<a href="#toc_58">A12. Combination</a>
+</li>
+<li>
+<a href="#toc_59">A13. Casts</a>
+</li>
+<li>
+<a href="#toc_60">A14. Flow analysis</a>
+</li>
+<li>
+<a href="#toc_61">A15. Compatibility of annotated types</a>
+</li>
+<li>
+<a href="#toc_62">A16. <code>restrict</code> and parameters that may alias</a>
+</li>
+</ul>
+</li>
+<li>
+<a href="#toc_63">Appendix B - Hypotheses</a>
+<ul>
+<li>
+<a href="#toc_64">B.1 The Result of a Call</a>
+</li>
+<li>
+<a href="#toc_65">B.2 Parameters That May Be the Same Object</a>
+</li>
+<li>
+<a href="#toc_66">B.3 <code>restrict</code></a>
 </li>
 </ul>
 </li>
@@ -2022,11 +2025,68 @@ void f(void)
 }
 </code></pre>
 
-<h2 id="toc_45">Appendix A - Rules</h2>
+<h3 id="toc_45">6.6 Shared Ownership</h3>
+
+<p>The analysis assumes that each object has one owner. Shared ownership, where several owners point to the same object, cannot be expressed. The example below shows one way to implement it with a reference count, using <code>//lint</code> to mark the two places where the rule is broken on purpose: <code>x_share</code> creates a new owner from a plain pointer (78), and <code>x_release</code> returns without freeing while other owners remain (29).</p>
+
+<!-- runnable -->
+
+<pre><code class="language-c">#pragma safety enable
+
+void* _Owner _Opt calloc(unsigned long n, unsigned long size);
+void free(void* _Owner _Opt p);
+
+struct X
+{
+    int ref_count;
+};
+
+struct X* _Owner _Opt x_create(void)
+{
+    struct X* _Owner _Opt p = calloc(1, sizeof * p);
+    if (p)
+    {
+        p-&gt;ref_count = 1;
+    }
+    return p;
+}
+
+struct X* _Owner x_share(struct X* p)
+{
+    p-&gt;ref_count++;
+    return p; //lint 78 shared ownership: a new owner of the same object
+}
+
+void x_release(struct X* _Owner p)
+{
+    p-&gt;ref_count--;
+    if (p-&gt;ref_count == 0)
+    {
+        free(p);
+    }
+} //lint 29 shared ownership: other owners may remain
+
+int main(void)
+{
+    struct X* _Owner _Opt p1 = x_create();
+    if (!p1)
+    {
+        return 1;
+    }
+
+    struct X* _Owner p2 = x_share(p1);
+
+    x_release(p1);
+    x_release(p2);
+    return 0;
+}
+</code></pre>
+
+<h2 id="toc_46">Appendix A - Rules</h2>
 
 <p>This appendix states the rules more precisely.</p>
 
-<h3 id="toc_46">A1. Definitions</h3>
+<h3 id="toc_47">A1. Definitions</h3>
 
 <ul>
 <li>A1.1 <strong>Valid</strong>: the object and every object reachable from it are fully initialized, their non-nullable pointer members are non-null, and no owner among them is moved. For example, &quot;<code>*p</code> is valid&quot; is a statement about <code>*p</code> and everything that can be reached through <code>p</code>: its members, the objects they point to, and so on.</li>
@@ -2069,7 +2129,7 @@ void f(int* p)
 <li>A1.4 <strong>Empty</strong>: uninitialized, null or moved.</li>
 </ul>
 
-<h3 id="toc_47">A2. Plain parameters: <code>struct X* p</code></h3>
+<h3 id="toc_48">A2. Plain parameters: <code>struct X* p</code></h3>
 
 <ul>
 <li>A2.1 The implementation assumes the caller passed a non-null <code>p</code>, that <code>*p</code> is valid, and that <code>p</code> does not own <code>*p</code>. From there on <code>p</code> is an ordinary (nullable) local variable whose state is checked by the flow analysis: assigning null to it is allowed.</li>
@@ -2164,7 +2224,7 @@ int* f(const struct Y* p)
 }
 </code></pre>
 
-<h3 id="toc_48">A3. Results: <code>struct X* F(void)</code></h3>
+<h3 id="toc_49">A3. Results: <code>struct X* F(void)</code></h3>
 
 <ul>
 <li>A3.1 The result may be null (with <code>_Nonnull</code> it is not null) and <code>*result</code> is valid. The caller does not own it.</li>
@@ -2198,7 +2258,7 @@ int f(int c)
 } /* warning 98 */
 </code></pre>
 
-<h3 id="toc_49">A4. <code>_Opt</code> and <code>_Nonnull</code></h3>
+<h3 id="toc_50">A4. <code>_Opt</code> and <code>_Nonnull</code></h3>
 
 <ul>
 <li>A4.1 On a nullable parameter or result, null may be passed or returned, and the receiver must test before use.</li>
@@ -2274,7 +2334,7 @@ void f(int** pp)
 }
 </code></pre>
 
-<h3 id="toc_50">A5. Assignment <code>a = b</code></h3>
+<h3 id="toc_51">A5. Assignment <code>a = b</code></h3>
 
 <ul>
 <li>A5.1 <code>a</code> and its owner members must be empty.</li>
@@ -2399,7 +2459,7 @@ void f(void)
 }
 </code></pre>
 
-<h3 id="toc_51">A6. <code>_Out</code></h3>
+<h3 id="toc_52">A6. <code>_Out</code></h3>
 
 <ul>
 <li>A6.1 <code>*p</code> is uninitialized at entry and must be fully initialized on every exit. Owner members not created are null.</li>
@@ -2451,7 +2511,7 @@ void f(void)
 }
 </code></pre>
 
-<h3 id="toc_52">A7. <code>_Dtor</code></h3>
+<h3 id="toc_53">A7. <code>_Dtor</code></h3>
 
 <ul>
 <li>A7.1 The caller must pass a valid object (A1.1), with one exception: its non-nullable pointer members may be null, so a partially constructed object is accepted. The implementation assumes the same.</li>
@@ -2504,7 +2564,7 @@ void f(const _Dtor struct X* p); /* error 1930 */
 <li>A7.5 <code>_Dtor</code> may be used only on the pointed type of a parameter.</li>
 </ul>
 
-<h3 id="toc_53">A8. <code>_Clear</code></h3>
+<h3 id="toc_54">A8. <code>_Clear</code></h3>
 
 <ul>
 <li>A8.1 On a parameter, the caller must pass a valid object (A1.1), without the exception of A7.1. At every exit every owner member is moved and every member is zero.</li>
@@ -2571,7 +2631,7 @@ struct X { int i; };
 void f(const _Clear struct X* p); /* error 1930 */
 </code></pre>
 
-<h3 id="toc_54">A9. <code>_Uninitialized</code></h3>
+<h3 id="toc_55">A9. <code>_Uninitialized</code></h3>
 
 <ul>
 <li>A9.1 <code>_Uninitialized</code> may be used only on the pointed type of a result: <code>*result</code> is uninitialized.</li>
@@ -2617,7 +2677,7 @@ int* _Owner f(int c)
 }
 </code></pre>
 
-<h3 id="toc_55">A10. <code>_View</code></h3>
+<h3 id="toc_56">A10. <code>_View</code></h3>
 
 <ul>
 <li>A10.1 An object declared <code>_View</code> does not own its owner members: assigning to it, or passing it by value, moves nothing, and the source still owns them. Without <code>_View</code>, they are moved.</li>
@@ -2672,7 +2732,7 @@ void f(struct X x)
 }
 </code></pre>
 
-<h3 id="toc_56">A11. <code>_Owner</code></h3>
+<h3 id="toc_57">A11. <code>_Owner</code></h3>
 
 <ul>
 <li>A11.1 An <code>_Owner</code> parameter must be moved on every exit; the argument is moved.</li>
@@ -2765,13 +2825,13 @@ void f(char* _Owner const* p)
 }
 </code></pre>
 
-<h3 id="toc_57">A12. Combination</h3>
+<h3 id="toc_58">A12. Combination</h3>
 
 <ul>
 <li>A12.1 Annotations combine; each adds its own contract and does not change the others.</li>
 </ul>
 
-<h3 id="toc_58">A13. Casts</h3>
+<h3 id="toc_59">A13. Casts</h3>
 
 <ul>
 <li>A13.1 A cast changes the type only: it keeps the top-level <code>_Owner</code> and nullability of its operand; <code>const</code> is not kept.</li>
@@ -2817,7 +2877,7 @@ void f(void)
 }
 </code></pre>
 
-<h3 id="toc_59">A14. Flow analysis</h3>
+<h3 id="toc_60">A14. Flow analysis</h3>
 
 <ul>
 <li>A14.1 The analysis runs on one function at a time. A call is described only by the declaration of the callee.</li>
@@ -2924,18 +2984,18 @@ void f(int c)
 <li>A14.9 An implementation that stops analysing a function must report warning 97 once and nothing else in that function.</li>
 </ul>
 
-<h3 id="toc_60">A15. Compatibility of annotated types</h3>
+<h3 id="toc_61">A15. Compatibility of annotated types</h3>
 
 <p><code>_Opt</code> is checked in two places. The flow analysis checks the value (whether it can be null at that point, branch by branch). The type checks the pointed objects, because writes through a pointer happen later, where the flow analysis does not see them.</p>
 
 <ul>
 <li>A15.1 The value copied by an assignment, argument or return (the top level) may drop <code>_Opt</code> (<code>T* _Opt</code> to <code>T*</code>); whether it is null there is checked by the flow analysis (A4.1). It may drop <code>_Owner</code> (A5.3), but it cannot gain <code>_Owner</code>.</li>
-<li>A15.2 Through a pointer, the pointed object is shared, so its annotations must allow every access the destination can make:
+<li>A15.2 Through a pointer, the pointed object is shared, so its annotations must allow every access the destination can make. Below the top level a pointer is nullable unless <code>_Nonnull</code> (A4.5):
 
 <ul>
-<li>when the destination pointee is mutable, <code>_Opt</code> and <code>_Owner</code> must match exactly at every level;</li>
-<li>when the destination pointee is <code>const</code> (read only, as in <code>int * const *</code>), it may add <code>_Opt</code> but not remove it;</li>
-<li>when the destination pointee is <code>_Out</code> (write only), it may remove <code>_Opt</code> but not add it: <code>char * _Out *</code> cannot receive <code>char * _Nonnull *</code>, because null may be stored there (issue #523);</li>
+<li>when the destination pointee is mutable, nullability and <code>_Owner</code> must match exactly at every level;</li>
+<li>when the destination pointee is <code>const</code> (read only, as in <code>int * const *</code>), it may be nullable where the source is <code>_Nonnull</code>, but not the opposite;</li>
+<li>when the destination pointee is <code>_Out</code> (write only), it may be <code>_Nonnull</code> where the source is nullable, but not the opposite: <code>char * _Out *</code> cannot receive <code>char * _Nonnull *</code>, because null may be stored there (issue #523);</li>
 <li><code>&amp;local</code>, a parameter included, is not checked here: the local is nullable and the flow analysis follows its value. As an argument, it is checked against the parameter: <code>&amp;q</code> passed to <code>int * _Nonnull *</code> is warning 35 when <code>q</code> may be null.</li>
 </ul></li>
 <li>A15.3 A function pointer may point to a function that accepts more and promises more: each parameter of the function may add <code>_Opt</code> (<code>void (*pf)(int *p)</code> may point to <code>void f(int * _Opt p)</code>, but not the opposite), and its result may remove <code>_Opt</code>. <code>_Owner</code> on parameters and results must match exactly.</li>
@@ -2943,7 +3003,7 @@ void f(int c)
 <li>A15.5 <code>[[noreturn]]</code>/<code>_Noreturn</code> must match exactly.</li>
 <li>A15.6 Only <code>_Opt</code> and <code>_Owner</code> (and, between functions, <code>[[nodiscard]]</code> and <code>[[noreturn]]</code>) are compared. <code>_Clear</code>, <code>_Uninitialized</code>, <code>_Dtor</code> and <code>_View</code> describe the state of an object and are not part of compatibility: <code>struct X * _Owner p = calloc(1, sizeof *p);</code> is fine with <code>_Clear void * _Owner calloc(...)</code>. <code>const</code> and <code>_Out</code> only select the A15.2 rule.</li>
 <li>A15.7 These rules apply only when the extensions are on (<code>#pragma safety enable</code>); otherwise compatibility is the one in C23 6.2.7.</li>
-<li>A15.8 In <code>c ? a : b</code> the <code>_Opt</code> of the result value is decided by the flow analysis, per branch (<code>p ? p : 0</code> may be null, <code>p ? p : q</code> is not), and <code>_Owner</code> stays in the type. Below the value, <code>a</code> and <code>b</code> point to shared objects, so <code>_Opt</code> and <code>_Owner</code> must match at every pointee level: with <code>int ** n</code> and <code>int * _Nonnull * nn</code>, <code>c ? n : nn</code> is incompatible.</li>
+<li>A15.8 In <code>c ? a : b</code> the <code>_Opt</code> of the result value is decided by the flow analysis, per branch (<code>p ? p : 0</code> may be null, <code>p ? p : q</code> is not), and <code>_Owner</code> stays in the type. Below the value, <code>a</code> and <code>b</code> point to shared objects, so nullability (A4.5) and <code>_Owner</code> must match at every pointee level: with <code>int ** n</code> and <code>int * _Nonnull * nn</code>, <code>c ? n : nn</code> is incompatible.</li>
 </ul>
 
 <p>Examples. Each line says what could go wrong if it were accepted.</p>
@@ -3008,7 +3068,7 @@ void attributes(void)
 }
 </code></pre>
 
-<h3 id="toc_61">A16. <code>restrict</code> and parameters that may alias</h3>
+<h3 id="toc_62">A16. <code>restrict</code> and parameters that may alias</h3>
 
 <ul>
 <li>A16.1 Two pointer parameters with the same pointed type, neither <code>restrict</code>, may point to the same object. The implementation must be correct in that case.</li>
@@ -3090,14 +3150,14 @@ int* f(int* restrict p)
 }
 </code></pre>
 
-<h2 id="toc_62">Appendix B - Hypotheses</h2>
+<h2 id="toc_63">Appendix B - Hypotheses</h2>
 
 <p>A hypothesis is a possibility the declarations do not rule out, such as two
 pointers being the same object. Each hypothesis is a branch, like a side of
 an <code>if</code>, and its values are alternatives of the same pass. A diagnostic that
 only a hypothesis supports names it: &quot;in case b == a: ...&quot;.</p>
 
-<h3 id="toc_63">B.1 The Result of a Call</h3>
+<h3 id="toc_64">B.1 The Result of a Call</h3>
 
 <p>At the caller, a pointer returned by a call is a new object or one of the
 arguments:</p>
@@ -3116,7 +3176,7 @@ B.2: a write through the result changes one object per path.</li>
 
 <p>All hypotheses are alternatives of one pass: nothing is analysed again.</p>
 
-<h3 id="toc_64">B.2 Parameters That May Be the Same Object</h3>
+<h3 id="toc_65">B.2 Parameters That May Be the Same Object</h3>
 
 <p>In the callee, all hypotheses are made at the entry of the function:</p>
 
@@ -3135,7 +3195,7 @@ hypothesis, as the two sides of an <code>if</code>: they are never on the same p
 <p><code>a == b</code> is false on one side and true on the other: both branches are
 analysed. As in B.1, everything is one pass.</p>
 
-<h3 id="toc_65">B.3 <code>restrict</code></h3>
+<h3 id="toc_66">B.3 <code>restrict</code></h3>
 
 <p><code>restrict</code> removes a hypothesis, and the check moves to the other side:</p>
 
