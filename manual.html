@@ -998,7 +998,7 @@ Generate <code>cake.json</code> with the include directories of the current syst
 Run Cake&#39;s built-in flow analysis pass, including null checks (same as <code>#pragma flow enable</code>).</p>
 
 <p><strong><code>-safety</code></strong><br>
-Cake contracts are checked: <code>_Owner</code>, <code>_View</code>, <code>_Dtor</code>, <code>_Out</code>, <code>_Opt</code>, <code>_Nonnull</code>... (parameters are non-null by default, results may be null). Also turns on <code>-flow</code> (same as <code>#pragma safety enable</code>). Without it the annotations are ignored, like empty macros.</p>
+Cake contracts are checked: <code>_Owner</code>, <code>_View</code>, <code>_Dtor</code>, <code>_Out</code>, <code>_Opt</code>, <code>_Notnull</code>... (parameters are non-null by default, results may be null). Also turns on <code>-flow</code> (same as <code>#pragma safety enable</code>). Without it the annotations are ignored, like empty macros.</p>
 
 <p><strong><code>-const-literal</code></strong><br>
 Treat string literals as <code>const char[]</code> rather than <code>char[]</code>.</p>
