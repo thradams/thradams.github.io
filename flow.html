@@ -3049,7 +3049,7 @@ void examples(int* _Opt q, int* _Owner o, int* _Notnull* nn, int** n, char* _Own
     void (*pf3)(int* p) = f_nn; /* warning 54: _Notnull must match */
     void (*pf4)(int* _Notnull p) = f_ptr; /* warning 54: _Notnull must match */
     void (*pf5)(int* _Notnull p) = f_nn; /* ok: both _Notnull */
-    void (*pf6)(int* p) = f_ptr; /* ok: neither has _Notnull */
+    void (*pf6)(int* p) = f_ptr; /* ok: both nullable */
     int* (*pg1)(void) = g_nonnull; /* ok: g_nonnull promises more */
     int* _Notnull (*pg2)(void) = g_opt; /* warning 54: g_opt may return null */
 
