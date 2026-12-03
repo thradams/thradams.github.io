@@ -1659,6 +1659,19 @@ int main()
 }
 </code></pre>
 
+<p>Between function types, <code>_Notnull</code> on each parameter must match:</p>
+
+<!-- runnable -->
+
+<pre><code class="language-c">#pragma safety enable
+
+void f1(int * _Notnull p);
+void f2(int * p);
+
+void (*a)(int * p) = f1;          //warning 54: incompatible types
+void (*b)(int * _Notnull p) = f2; //warning 54: incompatible types
+</code></pre>
+
 <h3 id="toc_55">55 Unused label</h3>
 
 <!-- runnable -->

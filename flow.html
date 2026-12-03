@@ -3002,7 +3002,7 @@ void f(int c)
 <li>when the destination pointee is <code>_Out</code> (write only), it may be <code>_Notnull</code> where the source is nullable, but not the opposite: <code>char * _Out *</code> cannot receive <code>char * _Notnull *</code>, because null may be stored there (issue #523);</li>
 <li><code>&amp;local</code>, a parameter included, is not checked here: the local is nullable and the flow analysis follows its value. As an argument, it is checked against the parameter: <code>&amp;q</code> passed to <code>int * _Notnull *</code> is warning 35 when <code>q</code> may be null.</li>
 </ul></li>
-<li>A15.3 A function pointer may point to a function that accepts more and promises more: each parameter of the function may add <code>_Opt</code> (<code>void (*pf)(int *p)</code> may point to <code>void f(int * _Opt p)</code>, but not the opposite), and its result may remove <code>_Opt</code>. <code>_Owner</code> on parameters and results must match exactly.</li>
+<li>A15.3 A function pointer may point to a function that accepts more and promises more: each parameter of the function may add <code>_Opt</code> (<code>void (*pf)(int *p)</code> may point to <code>void f(int * _Opt p)</code>, but not the opposite), and its result may remove <code>_Opt</code>. <code>_Notnull</code> on parameters must match exactly (<code>void (*pf)(int *p)</code> cannot point to <code>void f(int * _Notnull p)</code>, nor the opposite). <code>_Owner</code> on parameters and results must match exactly.</li>
 <li>A15.4 A <code>[[nodiscard]]</code> function pointer may point to a function that is not <code>[[nodiscard]]</code>; a pointer without <code>[[nodiscard]]</code> cannot point to a <code>[[nodiscard]]</code> function. This is only between function types: the result of a call is a value, so <code>struct X * _Owner p = malloc(sizeof *p);</code> is fine even though <code>malloc</code> is <code>[[nodiscard]]</code>.</li>
 <li>A15.5 <code>[[noreturn]]</code>/<code>_Noreturn</code> must match exactly.</li>
 <li>A15.6 Only <code>_Opt</code>, <code>_Notnull</code> and <code>_Owner</code> (and, between functions, <code>[[nodiscard]]</code> and <code>[[noreturn]]</code>) are compared. <code>_Clear</code>, <code>_Uninitialized</code>, <code>_Dtor</code> and <code>_View</code> describe the state of an object and are not part of compatibility: <code>struct X * _Owner p = calloc(1, sizeof *p);</code> is fine with <code>_Clear void * _Owner calloc(...)</code>. <code>const</code> and <code>_Out</code> only select the A15.2 rule.</li>
@@ -3018,6 +3018,7 @@ void f(int c)
 
 void f_ptr(int* p);
 void f_opt(int* _Opt p);
+void f_nn(int* _Notnull p);
 int* g_opt(void);
 int* _Notnull g_nonnull(void);
 void get(char* _Out _Owner* p);
@@ -3045,6 +3046,10 @@ void examples(int* _Opt q, int* _Owner o, int* _Notnull* nn, int** n, char* _Own
     /* A15.3 function pointers: calls through pf go to the function */
     void (*pf1)(int* p) = f_opt; /* ok: f_opt accepts more than pf1 passes */
     void (*pf2)(int* _Opt p) = f_ptr; /* warning 54: pf2(0) would reach f_ptr */
+    void (*pf3)(int* p) = f_nn; /* warning 54: _Notnull must match */
+    void (*pf4)(int* _Notnull p) = f_ptr; /* warning 54: _Notnull must match */
+    void (*pf5)(int* _Notnull p) = f_nn; /* ok: both _Notnull */
+    void (*pf6)(int* p) = f_ptr; /* ok: both nullable */
     int* (*pg1)(void) = g_nonnull; /* ok: g_nonnull promises more */
     int* _Notnull (*pg2)(void) = g_opt; /* warning 54: g_opt may return null */
 
