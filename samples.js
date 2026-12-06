@@ -121,7 +121,7 @@ sample["C23"]["has-include-has-embed-has-c-attribute"] =
 
 sample["C23"]["improved-enumerations"] =
 `
-//TODO\n//https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3029.htm\n\nenum a {\n\ta0 = 0xFFFFFFFFFFFFFFFFULL\n};\n\nint main () {}\n
+//https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3029.htm\n\n/* constants that do not fit in int keep the type of their expression */\nenum big {\n    small = 1,\n    max_ull = 0xFFFFFFFFFFFFFFFFULL,\n    max_ll = 0x7FFFFFFFFFFFFFFFLL\n};\n\nint main() {\n    static_assert(small == 1);\n    static_assert(max_ull == 0xFFFFFFFFFFFFFFFFULL);\n    static_assert(sizeof(max_ull) == sizeof(unsigned long long));\n    static_assert(sizeof(max_ll) == sizeof(long long));\n    static_assert(sizeof(enum big) >= sizeof(long long));\n}\n
 `;
 
 sample["C23"]["improved-tag-compatibility"] =
@@ -527,6 +527,11 @@ sample["extensions"]["pragma-pack-codegen"] =
 sample["extensions"]["pragma-pack"] =
 `
 /*\n  #pragma pack(n) limits member alignment to at most n bytes for the\n  structs declared while it is in effect. It takes part in sizeof,\n  _Alignof and offsetof, and is carried into the generated code so the\n  host compiler lays the struct out identically.\n*/\n\n#include <stddef.h>\n\n#pragma pack(push, 1)\nstruct packed { char c; int i; };\n#pragma pack(pop)\n\nstruct normal { char c; int i; };\n\nstatic_assert(sizeof(struct packed) == 5);\nstatic_assert(offsetof(struct packed, i) == 1);\nstatic_assert(_Alignof(struct packed) == 1);\nstatic_assert(sizeof(struct normal) == 8);\n\nint main()\n{\n    struct packed p = {0};\n    return p.c;\n}\n
+`;
+
+sample["extensions"]["short-struct"] =
+`
+#include <stdio.h>\n#include <stdlib.h>\n\n\nstruct box {\n    int type;\n    int w, h;\n};\n\nstruct circle {\n    int type;\n    int r;\n};\n\nshort struct shape {\n    struct box;\n    struct circle;\n};\n\n\nvoid shape_print(const struct shape* p)\n{\n    switch (p->type)\n    {\n        case 0:\n        {\n            const struct box* p_box = (const struct box*) p;\n            printf(\"box %d x %d\\n\", p_box->w, p_box->h);\n        }\n        break;\n        case 1:\n        {\n            const struct circle* p_circle = (const struct circle*) p;\n            printf(\"circle r=%d\\n\", p_circle->r);\n        }\n        break;\n    }\n}\n\nvoid f(const struct shape* p)\n{\n\n}\nstruct triangle {int i; };\n\nint main(void)\n{\n    struct box box ={.type=0};\n    struct circle circle = {.type=1};\n    struct triangle triangle = {};\n    struct shape* shapes[] = {  &box, &circle  , &triangle  };\n\n    f(&box);\n\n    for (int i = 0; i < _Countof(shapes); i++)\n    {\n            shape_print(shapes[i]);  \n    }\n\n    return 0;\n}\n
 `;
 
 sample["extensions"]["traits"] =
