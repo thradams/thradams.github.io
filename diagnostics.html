@@ -1437,7 +1437,8 @@ int main() {
 
 <h3 id="toc_33">33 Null dereference (flow)</h3>
 
-<p>This warning indicates that your code dereferences a potentially null pointer. </p>
+<p>This warning indicates that your code dereferences a potentially null pointer. 
+It is reported only with safety (<code>-safety</code> or <code>#pragma safety enable</code>); with <code>-flow</code> alone it is not reported.</p>
 
 <!-- runnable -->
 
@@ -1879,6 +1880,25 @@ void g(int x, int y) {
 int f() {
     return 1;
     return 2; //warning C0068: unreachable code
+}
+</code></pre>
+
+<p>When an arm of an <code>if</code> is never taken and the other arm is, the message names the condition, with a note at it. A pointer condition is said to be &quot;always null&quot; or &quot;never null&quot;.</p>
+
+<!-- runnable -->
+
+<pre><code class="language-c">#include &lt;limits.h&gt;
+
+int g(int v) {
+    if (v == INT_MIN) {
+        return 0;
+    }
+    if (v &lt; 0) {
+        if (v == INT_MIN) {
+            return 1; //warning 68: unreachable code: &#39;v == INT_MIN&#39; is never true
+        }
+    }
+    return 2;
 }
 </code></pre>
 
