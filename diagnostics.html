@@ -1041,6 +1041,9 @@
 <li>
 <a href="#toc_275">2480 <code>short</code> outside the definition of an abstract struct</a>
 </li>
+<li>
+<a href="#toc_276">2490 Copy of a struct with a flexible array member</a>
+</li>
 </ul>
 </li>
 </ul>
@@ -3409,7 +3412,7 @@ target:
 
 <h3 id="toc_183">1260 Out of memory</h3>
 
-<p>Internal compiler error</p>
+<p>Internal compiler error. Also reported when the compiler runs out of memory while creating the object of a declaration or compound literal (for example, a very large array): <code>out of memory creating &#39;a&#39;</code>.</p>
 
 <h3 id="toc_184">1270 Invalid storage size</h3>
 
@@ -4391,6 +4394,14 @@ when an output is produced.</p>
 <pre><code class="language-c">_BitInt(100) x; //error 2390: _BitInt(100) needs a 128-bit integer, not available on this target
 </code></pre>
 
+<p>The generated code has no designators, so the elements of an array that were not
+set are written as zeros. More than 10000 of them is reported instead of being written.</p>
+
+<!-- runnable -->
+
+<pre><code class="language-c">int a[1000000] = { [999999] = 1 }; //error 2390: array initializer needs 999999 zero elements in the generated code (more than 10000)
+</code></pre>
+
 <p>The generated code is C89, where the initializer of a union with static
 storage duration can only initialize its first member.</p>
 
@@ -4549,5 +4560,30 @@ A forward declaration or any other use of the type is written with <code>struct<
 <pre><code class="language-c">struct box { int type; int w, h; };
 
 short struct shape;  //error 2480: &#39;short&#39; is used only in the definition of an abstract struct, use &#39;struct shape&#39;
+</code></pre>
+
+<h3 id="toc_276">2490 Copy of a struct with a flexible array member</h3>
+
+<p>Assignment, initialization, argument and return of a struct whose last member
+is a flexible array member, and a function definition that returns it or takes
+it by value. C11 6.7.2.1p25: only the members before the flexible array
+member are copied. This copy is not implemented yet, because the generated
+code declares the member as <code>[1]</code> and would copy it too. It is an error only
+when code is generated, and only for a target whose C compiler is not known to
+accept <code>a[]</code> (not gcc, clang, msvc, tcc), unless <code>-flexible-array-member</code>
+is used: it generates <code>a[]</code> and leaves the copy to the C compiler. Pointers to
+the struct are not affected.</p>
+
+<p>When the member is generated as <code>a[1]</code> the size is different: <code>sizeof(struct X)</code> is the
+size with the <code>[1]</code> element, so an object <code>struct X x;</code> can take more bytes
+than in the original (not when the padding absorbs the element), and a struct
+that has a <code>struct X</code> as its last member (a GNU extension) changes its size.
+The members before the flexible array member, and the flexible array member
+itself, keep their offsets.</p>
+
+<pre><code class="language-c">struct X { int i; int a[]; };
+void f(struct X* p, struct X* q) {
+    *q = *p; //error 2490: copy of a struct with a flexible array member is not implemented
+}
 </code></pre>
 </article></body></html>
